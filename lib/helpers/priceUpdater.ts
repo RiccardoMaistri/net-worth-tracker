@@ -1,4 +1,5 @@
 import { adminDb } from '@/lib/firebase/admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import {
   getMultipleQuotes,
   getQuote,
@@ -8,6 +9,8 @@ import { getBondPriceByIsin } from '@/lib/services/borsaItalianaBondScraperServi
 import { convertToEur } from '@/lib/services/currencyConversionService';
 import { resolveBondPrice } from '@/lib/utils/bondPricing';
 import { latestIndexationCoefficient, resolveInflationIndexation } from '@/lib/utils/couponUtils';
+import { cryptoCoinOf } from '@/lib/utils/cryptoPrice';
+import { resolveCryptoPrices } from '@/lib/server/cryptoPriceService';
 import { Asset } from '@/types/assets';
 
 /**
@@ -38,6 +41,12 @@ export interface PriceUpdateResult {
  * Uses two-level filtering:
  * 1. Asset type capability (e.g., stocks/ETFs support updates; cash/real estate don't)
  * 2. User preference (autoUpdatePrice flag allows per-asset control)
+ *
+ * Three pricing paths, one per instrument family:
+ * - bonds with an ISIN: Borsa Italiana, with Yahoo as the fallback;
+ * - crypto: OKX's PUBLIC spot tickers (`cryptoPriceService`), never Yahoo — a broker ticker such
+ *   as `OKX-BTC` is not a Yahoo symbol, and the exchange's own quote is the right one anyway;
+ * - everything else: Yahoo Finance.
  *
  * @param userId - User ID to update assets for
  * @returns Update result with count of successful and failed updates
@@ -87,8 +96,13 @@ export async function updateUserAssetPrices(
       };
     }
 
+    // Crypto is quoted by the exchange, not by Yahoo: `OKX-BTC` is not a Yahoo symbol and a
+    // `BINANCE-BTC` row has no ISIN to resolve. It leaves the Yahoo batch here.
+    const cryptoAssets = updatableAssets.filter((asset) => asset.type === 'crypto');
+    const marketAssets = updatableAssets.filter((asset) => asset.type !== 'crypto');
+
     // Separate bonds with ISIN for Borsa Italiana scraping
-    const bondsWithIsin = updatableAssets.filter(
+    const bondsWithIsin = marketAssets.filter(
       (asset): asset is Asset & { isin: string } =>
         asset.type === 'bond' &&
         asset.assetClass === 'bonds' &&
@@ -96,11 +110,12 @@ export async function updateUserAssetPrices(
         asset.isin.trim().length > 0
     );
 
-    const otherAssets = updatableAssets.filter((asset) =>
+    const otherAssets = marketAssets.filter((asset) =>
       !(asset.type === 'bond' && asset.assetClass === 'bonds' && asset.isin)
     );
 
     console.log(`[Price Update] Bonds with ISIN: ${bondsWithIsin.length}`);
+    console.log(`[Price Update] Crypto assets: ${cryptoAssets.length}`);
     console.log(`[Price Update] Other assets: ${otherAssets.length}`);
 
     // Track results
@@ -210,6 +225,41 @@ export async function updateUserAssetPrices(
         }
       } else {
         failed.push(asset.ticker);
+      }
+    }
+
+    // Crypto: one public request answers the whole market, so the run asks once for every coin
+    // it needs, whatever the number of assets (lib/server/cryptoPriceService.ts).
+    if (cryptoAssets.length > 0) {
+      const cryptoRows = cryptoAssets.map((asset) => ({ asset, coin: cryptoCoinOf(asset) }));
+      const cryptoPrices = await resolveCryptoPrices(
+        cryptoRows.map((row) => row.coin).filter((coin): coin is string => coin !== null)
+      );
+
+      for (const { asset, coin } of cryptoRows) {
+        const quote = coin ? cryptoPrices.get(coin) : undefined;
+
+        if (!quote) {
+          // No pair, no FX rate, or no ticker map: the last good price stays, never a 0.
+          failed.push(asset.ticker);
+          continue;
+        }
+
+        try {
+          await adminDb.collection('assets').doc(asset.id).update({
+            currentPrice: quote.priceEur,
+            currency: 'EUR',
+            // A stale conversion from a previous non-EUR price would beat `currentPrice` in
+            // `unitPriceEur`'s foreign branch and in the trade FX ratio: clear it.
+            currentPriceEur: FieldValue.delete(),
+            lastPriceUpdate: new Date(),
+            updatedAt: new Date(),
+          });
+          updated.push(asset.ticker);
+        } catch (error) {
+          console.error(`Failed to update crypto price for ${asset.ticker}:`, error);
+          failed.push(asset.ticker);
+        }
       }
     }
 

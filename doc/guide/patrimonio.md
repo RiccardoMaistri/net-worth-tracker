@@ -10,6 +10,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Mutuo tile** (2026-09-25): `components/assets/tiles/MutuoTile.tsx`, pure `lib/utils/mortgageSummary.ts` (`summarizeMortgage`, `projectPayoff`, `interestPaidOf`), words `describeMortgage*` in `patrimonioNarrative.ts`, reader `getMortgageInstalments` + `lib/hooks/useMortgageInstalments.ts`; tests `__tests__/mortgageSummary.test.ts`, `e2e/cashflow.mortgage.spec.ts`
 - **Patrimonio**: `app/dashboard/assets/page.tsx` (owns every dialog), `components/assets/*` (+ `PatrimonioTile`/`ComposizioneTile` reused from the overview), pure `lib/utils/{patrimonioNarrative,patrimonioSummary,assetPerformanceDeltas,costBasisEur}.ts` (`costBasisPerUnitEur`/`unitPriceEur` = EUR against EUR, fees included), `lib/utils/bondPricing.ts` (`resolveBondPrice` = the ONE Borsa Italiana quote → euro per unit, nominal 1 € by default, BTP€i coefficient; `toBorsaItalianaQuote` the inverse; shared with `lib/helpers/priceUpdater.ts`), `lib/utils/bondDetailsForm.ts` (`buildBondDetailsFromForm`, a rate of 0 is a zero coupon); `lib/services/assetService.ts`, `types/assets.ts`; spec `e2e/assets.bond.spec.ts`
 - **Light rows and dialogs** (2026-10-07): `StrumentiTile` (`useMediaQuery('(min-width: 1440px)')`, one list), `AssetRow` (`ASSET_ROW_LAZY_CHARTS`, the sparkline a `lazyComponent`), `AssetSparkline` (colours as a prop), the `{ open, mounted }` state and the openers in `app/dashboard/assets/page.tsx`, `onExitComplete` in `components/ui/responsive-modal.tsx`, the six watching leaves at the top of `AssetDialog.tsx`; specs `e2e/assets.rows.spec.ts` (1440) and `e2e/assets.rows.mobile.spec.ts` (390), the census scenario `asset` (`scripts/perfRenderCensus.mjs`)
+- **Crypto prices** (2026-11-30): `lib/utils/cryptoPrice.ts` (pure: coin derivation, pair preference, EUR resolution, cache TTL), `lib/server/cryptoMarketClient.ts` (the public OKX GET, no key, independent of `okxClient.ts`), `lib/server/cryptoPriceService.ts` (the `crypto-price-cache/okx-spot` map), constants in `lib/constants/cryptoPricing.ts`, wiring in `lib/helpers/priceUpdater.ts`, one-shot `scripts/backfillCryptoAutoUpdate.mts` (`npm run crypto:auto-update:dry|apply`); tests `__tests__/{cryptoPrice,cryptoPriceService,priceUpdaterCrypto}.test.ts`
 - **Suites to run after a change here — Asset / bond** (moved from `AGENTS.md` § Commands on 2026-09-30): `assetDialogHelpers`, `couponUtils`, `fundComposition`, `fundAllocationClient`
 
 ## Asset Pricing, FX and Assets
@@ -30,6 +31,22 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **GBp (pence) ≠ GBP**: normalize `price / 100` before any FX call or values inflate 100×. **Never call Frankfurter from
   the browser** — all FX is server-side via `/api/prices/quote`. `quantity = 0` marks a sold asset, cash balance lives
   in `quantity`.
+- **Crypto is priced by OKX's PUBLIC spot tickers, never by Yahoo** (2026-11-30). `lib/server/cryptoMarketClient.ts`
+  makes ONE unauthenticated GET (`/api/v5/market/tickers?instType=SPOT`, 1256 pairs) and
+  `lib/server/cryptoPriceService.ts` caches the map in `crypto-price-cache/okx-spot` (Admin SDK only, no `userId`) for
+  **5 minutes** — one request per TTL for the whole deployment, whatever the number of coins. `lib/utils/cryptoPrice.ts`
+  derives the coin (`OKX-BTC` / `BINANCE-BTC` / `BTC-EUR` / `BTCEUR` → `BTC`), tries the `-EUR` pair first and converts
+  the USD-pegged ones (`-USDT` / `-USDC` / `-USD`) with the day's USD→EUR rate. **The source is deliberately NOT
+  `okxClient.ts`**: that is the broker's signed account reader, and removing the broker integration must not remove the
+  ability to price a position. `priceUpdater.ts` takes crypto OUT of the Yahoo batch, writes `currentPrice` in EUR and
+  **deletes `currentPriceEur`** (a stale conversion would win in `unitPriceEur`); a coin with no pair keeps its last
+  price and is reported failed — never written as 0, and the «Aggiorna» toast NAMES it (`Senza prezzo: Bitcoin`), since
+  the fix is renaming the asset. **A hand-inserted coin needs only the SYMBOL** (`BTC`, `ETH`, `SOL`; `BTC-USD` and
+  `btc` also resolve) — the `OKX-`/`BINANCE-` prefix is the importer's identity, never part of the coin, and a free-text
+  name (`Bitcoin`) is not a market symbol and stays unpriced. New OKX/Binance/Scalable imports are born
+  `autoUpdatePrice: true`; `npm run crypto:auto-update:dry|apply` backfills the documents that predate it (the
+  rehearsal NAMES each coin: `false` is also what the per-asset switch writes, and Firestore cannot tell the two apart),
+  and that switch still wins.
 - **A Borsa Italiana bond quote is `% of par`, ALWAYS, and ONE rule turns it into euro per unit** —
   `lib/utils/bondPricing.ts` (2026-09-11, issue #340): `eurPerUnit = quote / 100 × nominalValue × indexationCoefficient`,
   with the nominal defaulting to **1 €** (`effectiveBondNominal`) — the quantity is then the nominal in euro, as on a

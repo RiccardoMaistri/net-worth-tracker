@@ -106,8 +106,25 @@ const SKELETON_CELLS = [
 const DIGEST_INSTRUMENTS = 3;
 
 // Module-level so the page's try block holds no conditional: keeps it compilable by the React Compiler.
+/** How many failing instruments the toast names before it stops listing. */
+const PRICE_UPDATE_FAILED_NAMES = 3;
+
+/**
+ * The line «Aggiorna» shows. A count alone leaves the user with a number and no subject — and the
+ * one case this line exists for is a coin whose ticker the source cannot read, which is fixed by
+ * RENAMING the asset. So the names come first, then the remainder.
+ */
 function describePriceUpdate(data: { updated: number; failed: unknown[] }): string {
-  return `Aggiornati ${data.updated} prezzi${data.failed.length > 0 ? `, ${data.failed.length} falliti` : ''}`;
+  const failed = data.failed.filter(
+    (ticker): ticker is string => typeof ticker === 'string' && ticker.length > 0
+  );
+  if (failed.length === 0) return `Aggiornati ${data.updated} prezzi`;
+  const named = failed.slice(0, PRICE_UPDATE_FAILED_NAMES).join(', ');
+  const rest =
+    failed.length > PRICE_UPDATE_FAILED_NAMES
+      ? ` e altri ${failed.length - PRICE_UPDATE_FAILED_NAMES}`
+      : '';
+  return `Aggiornati ${data.updated} prezzi. Senza prezzo: ${named}${rest}`;
 }
 
 export default function AssetsPage() {

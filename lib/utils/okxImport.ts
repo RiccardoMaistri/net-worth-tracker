@@ -43,7 +43,7 @@ export const OKX_DEFAULT_TAX_RATE = 26
 /** Below this EUR value a NEW coin is not created: dust would bury the real positions. */
 export const OKX_MIN_NEW_VALUE_EUR = 1
 
-/** The stable identity of an OKX coin (manually priced: the sync keeps the price current). */
+/** The stable identity of an OKX coin (the daily price updater quotes it from OKX's public spot tickers). */
 export function okxManualTicker(ccy: string): string {
   return `OKX-${ccy}`
 }
@@ -67,7 +67,7 @@ export function mapOkxHoldingToAssetFormData(holding: OkxHolding, priceEur: numb
     taxRate: OKX_DEFAULT_TAX_RATE,
     currentPrice: priceEur ?? 0,
     isLiquid: true,
-    autoUpdatePrice: false,
+    autoUpdatePrice: true,
     exchange: OKX_EXCHANGE,
     okxInstrumentId: `${holding.ccy}-USDT`,
   }
