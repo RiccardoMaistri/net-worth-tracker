@@ -61,6 +61,7 @@ export function MonthlyIncomeOverrideBox({
   className,
 }: MonthlyIncomeOverrideBoxProps) {
   const editor = useMonthlyIncomeOverrideEditor(ownerId, fixedIncomeEur);
+  const queryClient = useQueryClient();
   const key = monthKeyOf(year, month);
   const monthLabel = `${MONTH_NAMES[month - 1]} ${year}`;
 
@@ -70,7 +71,6 @@ export function MonthlyIncomeOverrideBox({
   }
 
   if (overridesFailed) {
-    const queryClient = useQueryClient();
     return (
       <div
         role="status"
