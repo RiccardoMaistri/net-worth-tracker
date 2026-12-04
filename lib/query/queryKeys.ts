@@ -102,7 +102,6 @@ export const queryKeys = {
     returns: (benchmarkId: string) => ['benchmarks', 'returns', benchmarkId] as const,
     fxRates: () => ['benchmarks', 'fx-rates'] as const,
     ecbRates: () => ['benchmarks', 'ecb-rates'] as const,
-    inflation: () => ['benchmarks', 'inflation'] as const,
   },
 
   // The Panoramica's «Mercato oggi» basket. Global data, no owner segment — and therefore not
