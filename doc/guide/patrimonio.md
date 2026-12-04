@@ -10,6 +10,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **Mutuo tile** (2026-09-25): `components/assets/tiles/MutuoTile.tsx`, pure `lib/utils/mortgageSummary.ts` (`summarizeMortgage`, `projectPayoff`, `interestPaidOf`), words `describeMortgage*` in `patrimonioNarrative.ts`, reader `getMortgageInstalments` + `lib/hooks/useMortgageInstalments.ts`; tests `__tests__/mortgageSummary.test.ts`, `e2e/cashflow.mortgage.spec.ts`
 - **Patrimonio**: `app/dashboard/assets/page.tsx` (owns every dialog), `components/assets/*` (+ `PatrimonioTile`/`ComposizioneTile` reused from the overview), pure `lib/utils/{patrimonioNarrative,patrimonioSummary,assetPerformanceDeltas,costBasisEur}.ts` (`costBasisPerUnitEur`/`unitPriceEur` = EUR against EUR, fees included), `lib/utils/bondPricing.ts` (`resolveBondPrice` = the ONE Borsa Italiana quote → euro per unit, nominal 1 € by default, BTP€i coefficient; `toBorsaItalianaQuote` the inverse; shared with `lib/helpers/priceUpdater.ts`), `lib/utils/bondDetailsForm.ts` (`buildBondDetailsFromForm`, a rate of 0 is a zero coupon); `lib/services/assetService.ts`, `types/assets.ts`; spec `e2e/assets.bond.spec.ts`
 - **Light rows and dialogs** (2026-10-07): `StrumentiTile` (`useMediaQuery('(min-width: 1440px)')`, one list), `AssetRow` (`ASSET_ROW_LAZY_CHARTS`, the sparkline a `lazyComponent`), `AssetSparkline` (colours as a prop), the `{ open, mounted }` state and the openers in `app/dashboard/assets/page.tsx`, `onExitComplete` in `components/ui/responsive-modal.tsx`, the six watching leaves at the top of `AssetDialog.tsx`; specs `e2e/assets.rows.spec.ts` (1440) and `e2e/assets.rows.mobile.spec.ts` (390), the census scenario `asset` (`scripts/perfRenderCensus.mjs`)
+- **Crypto prices** (2026-11-30): `lib/utils/cryptoPrice.ts` (pure: coin derivation, pair preference, EUR resolution, cache TTL), `lib/server/cryptoMarketClient.ts` (the public OKX GET, no key, independent of `okxClient.ts`), `lib/server/cryptoPriceService.ts` (the `crypto-price-cache/okx-spot` map), constants in `lib/constants/cryptoPricing.ts`, wiring in `lib/helpers/priceUpdater.ts`, one-shot `scripts/backfillCryptoAutoUpdate.mts` (`npm run crypto:auto-update:dry|apply`); tests `__tests__/{cryptoPrice,cryptoPriceService,priceUpdaterCrypto}.test.ts`
 - **Suites to run after a change here — Asset / bond** (moved from `AGENTS.md` § Commands on 2026-09-30): `assetDialogHelpers`, `couponUtils`, `fundComposition`, `fundAllocationClient`
 
 ## Asset Pricing, FX and Assets
@@ -30,6 +31,22 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
 - **GBp (pence) ≠ GBP**: normalize `price / 100` before any FX call or values inflate 100×. **Never call Frankfurter from
   the browser** — all FX is server-side via `/api/prices/quote`. `quantity = 0` marks a sold asset, cash balance lives
   in `quantity`.
+- **Crypto is priced by OKX's PUBLIC spot tickers, never by Yahoo** (2026-11-30). `lib/server/cryptoMarketClient.ts`
+  makes ONE unauthenticated GET (`/api/v5/market/tickers?instType=SPOT`, 1256 pairs) and
+  `lib/server/cryptoPriceService.ts` caches the map in `crypto-price-cache/okx-spot` (Admin SDK only, no `userId`) for
+  **5 minutes** — one request per TTL for the whole deployment, whatever the number of coins. `lib/utils/cryptoPrice.ts`
+  derives the coin (`OKX-BTC` / `BINANCE-BTC` / `BTC-EUR` / `BTCEUR` → `BTC`), tries the `-EUR` pair first and converts
+  the USD-pegged ones (`-USDT` / `-USDC` / `-USD`) with the day's USD→EUR rate. **The source is deliberately NOT
+  `okxClient.ts`**: that is the broker's signed account reader, and removing the broker integration must not remove the
+  ability to price a position. `priceUpdater.ts` takes crypto OUT of the Yahoo batch, writes `currentPrice` in EUR and
+  **deletes `currentPriceEur`** (a stale conversion would win in `unitPriceEur`); a coin with no pair keeps its last
+  price and is reported failed — never written as 0, and the «Aggiorna» toast NAMES it (`Senza prezzo: Bitcoin`), since
+  the fix is renaming the asset. **A hand-inserted coin needs only the SYMBOL** (`BTC`, `ETH`, `SOL`; `BTC-USD` and
+  `btc` also resolve) — the `OKX-`/`BINANCE-` prefix is the importer's identity, never part of the coin, and a free-text
+  name (`Bitcoin`) is not a market symbol and stays unpriced. New OKX/Binance/Scalable imports are born
+  `autoUpdatePrice: true`; `npm run crypto:auto-update:dry|apply` backfills the documents that predate it (the
+  rehearsal NAMES each coin: `false` is also what the per-asset switch writes, and Firestore cannot tell the two apart),
+  and that switch still wins.
 - **A Borsa Italiana bond quote is `% of par`, ALWAYS, and ONE rule turns it into euro per unit** —
   `lib/utils/bondPricing.ts` (2026-09-11, issue #340): `eurPerUnit = quote / 100 × nominalValue × indexationCoefficient`,
   with the nominal defaulting to **1 €** (`effectiveBondNominal`) — the quantity is then the nominal in euro, as on a
@@ -297,7 +314,7 @@ form whose fields depend on a discriminant, and the marker rule itself, stay the
 
 - `AssetDialog`: step 1 picks the type, step 2 shows only that type's fields; edit reuses the same visibility logic and
   shows a ledger asset's quantity/PMC read-only (the ledger owns them). Class select for ETFs, optional `displayTicker`,
-  `leverageRatio`, and an opt-in TER only for `etf`/`commodity`/`crypto`.
+  `leverageRatio`, and an always-visible TER field for `etf`/`fund`/`commodity`/`crypto` — pre-filled from Yahoo's published ratio when one exists.
 - **A field typed key by key is watched by the leaf that reads it, never at the root** (2026-10-07): quantity,
   PMC, nominal, coupon rate, final premium, indexation coefficient and opening date feed six module-level leaves
   (`QuantityChangeNotice`, `BondPurchasePricePreview`, `BondQuoteInEuro`, `CouponPreview`, `FinalPremiumPreview`,
@@ -340,6 +357,22 @@ form whose fields depend on a discriminant, and the marker rule itself, stay the
   `Asset.assetClass` resta il RIPIEGO (quella scelta prima, `equity` di
   default) perché un asset composto non ha una classe propria — le nove classi non esistono: la tavolozza ne ha otto
   (`ASSET_CLASS_CHART_INDEX`), e un nono secchio prenderebbe gli euro che la composizione deve dividere.
+- **Il TER precompilato è una proposta VISIBILE, non una scrittura silenziosa** (2026-11-27): la stessa lettura di
+  `GET /api/portfolio/fund-allocation` che porta il mix pubblicato porta anche l'expense ratio di Yahoo, e `AssetDialog`
+  riempie il campo «TER (%)» dopo 500 ms per `etf`/`fund`/`commodity`/`crypto` con un'identità Yahoo risolvibile.
+  Non c'è uno switch per «attivare» il campo: è sempre visibile per quei tipi, e segue la stessa logica della
+  composizione — un valore scritto dall'utente (touched) non viene mai sostituito, mentre una risposta automatica
+  può essere aggiornata se cambia l'identità. La regola di eleggibilità è UNA, `lib/utils/terAutoFill.ts`, condivisa
+  con lo script `scripts/backfillTer.mts`; il
+  backfill è l'UNICA via che scrive da sola, è **manuale e una tantum** (`npm run ter:backfill:dry -- --uid=…`, poi
+  `npm run ter:backfill:apply -- --uid=…`), non un cron né un effetto di pagina, e salta demo, posizioni vendute o
+  escluse, e chi ha già un TER. Uno **0 esplicito è una risposta**, non un campo vuoto: né la form né lo script lo
+  sovrascrivono, e su entrambe le vie di scrittura `terSource`/`terFetchedAt` viaggiano solo con il numero esatto
+  letto dal provider — modificarlo o cancellarlo li cancella con `deleteField()`. La cache resta quella
+  per-ticker già esistente: `instrument-profile-cache` non contiene dati dell'utente, e un documento scritto prima
+  del campo si risana leggendo il solo modulo `fund` con `requireTer` (al più una volta al giorno); `--dry-run` passa
+  `readOnly` e non tocca neppure la cache. Il campo dice da dove arriva il numero e che si può cambiare: una stima
+  esterna diventa un dato dell'utente solo quando lui la vede e la salva.
 - **A marker on a label is a claim the validation has to honour.** `*` = required, `(opzionale)` in
   `text-muted-foreground font-normal` = explicitly optional; the zod schema, any imperative guard in `onSubmit` and the
   marker's own condition must agree (2026-08-30: Sottocategoria was `.optional()` in zod, blocked by a guard, and

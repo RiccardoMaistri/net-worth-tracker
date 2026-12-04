@@ -237,6 +237,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Collezione crypto-price-cache - l'ultima mappa dei ticker spot OKX (dato globale, nessun
+    // campo userId). Document ID fisso: "okx-spot". Letta e scritta SOLO dall'Admin SDK: il
+    // prezzo crypto arriva all'utente tramite il documento dell'asset aggiornato, mai dalla
+    // cache. Il default nega comunque; il blocco lo documenta (doc/guide/patrimonio.md § Crypto
+    // prices).
+    match /crypto-price-cache/{docId} {
+      allow read, write: if false;
+    }
+
     // Collezione fund-identity-cache - l'identità che EODHD dà a un NOME di prodotto (ISIN, nome
     // della classe, divisa), condivisa fra tutti gli account. Document ID ==
     // encodeURIComponent(nome normalizzato); nessun campo userId. Letta e scritta SOLO dall'Admin

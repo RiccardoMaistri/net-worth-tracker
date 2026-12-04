@@ -181,7 +181,7 @@ export function mapBinanceHoldingToAssetFormData(holding: BinanceHoldingInput): 
     taxRate: BINANCE_DEFAULT_TAX_RATE,
     currentPrice: holding.price ?? 0,
     isLiquid: true,
-    autoUpdatePrice: holding.yahooTicker !== undefined,
+    autoUpdatePrice: true,
     exchange: BINANCE_EXCHANGE,
   };
 }

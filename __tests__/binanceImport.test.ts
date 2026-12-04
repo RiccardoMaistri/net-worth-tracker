@@ -97,7 +97,7 @@ describe('aggregateBinanceHoldings', () => {
 });
 
 describe('mapBinanceHoldingToAssetFormData', () => {
-  it('is a crypto asset of the Binance broker, priced by Yahoo when verified', () => {
+  it('is a crypto asset of the Binance broker, priced automatically either way', () => {
     expect(mapBinanceHoldingToAssetFormData(holding())).toMatchObject({
       ticker: 'BTC-EUR',
       type: 'crypto',
@@ -109,10 +109,12 @@ describe('mapBinanceHoldingToAssetFormData', () => {
     });
   });
 
-  it('falls back to a stable BINANCE- identity and manual pricing when Yahoo does not quote it', () => {
+  it('falls back to a stable BINANCE- identity but keeps the automatic price update', () => {
+    // The daily updater quotes every crypto asset from OKX's public spot tickers, so a coin Yahoo
+    // does not know is no longer a manual-only position (lib/server/cryptoPriceService.ts).
     expect(mapBinanceHoldingToAssetFormData(holding({ yahooTicker: undefined }))).toMatchObject({
       ticker: 'BINANCE-BTC',
-      autoUpdatePrice: false,
+      autoUpdatePrice: true,
     });
   });
 });

@@ -359,15 +359,15 @@ export function defaultTaxRateFor(type: AssetType): number {
 }
 
 /**
- * A fresh `AssetFormData` for a broker position not yet tracked. Prices are broker-fed, so Yahoo auto-update stays off.
+ * A fresh `AssetFormData` for a broker position not yet tracked. The position is priced
+ * automatically like every other market asset: the daily updater quotes the resolved symbol.
  *
  * The `ticker` is a Yahoo symbol when the shared catalogue knows the ISIN, and the ISIN otherwise.
  * This is the one place a Scalable position becomes quotable at all: the `sc` payload carries no
  * WKN and no ticker, so without it Yahoo never sees inside the fund and the portfolio exposure
- * service can only classify it from a hand-written table. It is SAFE to write a symbol here even
- * though auto-update is off, because `autoUpdatePrice: false` is the authoritative gate in both
- * `assetPricing.ts` and `priceUpdater.ts` — the broker keeps feeding the price and the ticker is
- * read only by the look-through. That is also why a wrong entry could not move a price here.
+ * service can only classify it from a hand-written table. The broker's price seeds the first
+ * value; from then on `autoUpdatePrice: true` lets `priceUpdater.ts` keep it current, and the
+ * user can still opt out per asset in `AssetDialog`.
  *
  * `allocation` is the fund's published mix, fetched by the caller before the preview. When Yahoo
  * answered one, the position is born split across its real classes (`composition`) and its own
@@ -402,7 +402,7 @@ function mapHoldingWithComposition(
       taxRate: defaultTaxRateFor(type),
       currentPrice: holding.price,
       isLiquid: true,
-      autoUpdatePrice: false,
+      autoUpdatePrice: true,
       isin: holding.isin,
       exchange: 'Scalable Capital',
     },

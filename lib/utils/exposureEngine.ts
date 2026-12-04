@@ -146,8 +146,9 @@ const readRegions: SliceReader = ({ asset, profile }) => {
     if (profile?.fund?.family) {
       const composition = matchIndexRegionComposition(profile.fund.family);
       if (composition) {
-        const heaviestRegion = Object.keys(composition.weights).reduce(
-          (a, b) => (composition.weights as any)[a] > (composition.weights as any)[b] ? a : b,
+        const weights = composition.weights as Record<string, number | undefined>;
+        const heaviestRegion = Object.keys(weights).reduce(
+          (a, b) => (weights[a] ?? 0) > (weights[b] ?? 0) ? a : b,
         );
         return [{ key: heaviestRegion.toUpperCase(), label: heaviestRegion, weight: 1 }];
       }

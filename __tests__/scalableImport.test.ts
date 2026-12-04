@@ -229,7 +229,7 @@ describe('mapScalableType / mapHoldingToAssetFormData', () => {
     expect(defaultTaxRateFor('crypto')).toBe(26);
   });
 
-  it('builds a broker-fed creation payload (no Yahoo auto-update)', () => {
+  it('builds a creation payload with a Yahoo symbol and automatic pricing', () => {
     const holding: ScalableHoldingInput = {
       isin: 'IE00B4L5Y983',
       name: 'iShares Core MSCI World',
@@ -253,7 +253,7 @@ describe('mapScalableType / mapHoldingToAssetFormData', () => {
       taxRate: 26,
       currentPrice: 100.0,
       isLiquid: true,
-      autoUpdatePrice: false,
+      autoUpdatePrice: true,
       isin: 'IE00B4L5Y983',
       exchange: 'Scalable Capital',
     });
@@ -321,8 +321,8 @@ describe('buildScalableImportPlan', () => {
     );
     const [diff] = buildScalableImportPlan(holdings, null, []).holdings;
     expect(diff.formData.ticker).toBe('VWCE.MI');
-    // The broker still feeds the price: a real symbol must NOT switch Yahoo pricing on.
-    expect(diff.formData.autoUpdatePrice).toBe(false);
+    // A real symbol lets the daily updater keep the price fresh, like every other market asset.
+    expect(diff.formData.autoUpdatePrice).toBe(true);
     expect(diff.formData.isin).toBe('IE00BK5BQT80');
   });
 

@@ -11,7 +11,7 @@
  * `XDG_CONFIG_HOME` per whitelisted email, so two people on one host never share a session).
  * Otherwise — hosted run, missing binary — the same plan is built from pasted `--json` output.
  * Either way the preview is explicit and saving writes through the standard asset services:
- *   - new positions → createAsset (broker-fed: autoUpdatePrice false)
+ *   - new positions → createAsset (auto-priced: the daily updater quotes the resolved symbol)
  *   - price moves → updateAssetMetadata (currentPrice only)
  *   - quantity mismatches on ledger types → drift warning, never a write
  *   - cash residual → a cash account (create or quantity update; cash is not a ledger type)

@@ -278,6 +278,9 @@ pointer — a stub that grows past that is a guide leaking back (2026-09-20: ten
   (`mergeFields` per module), nothing of any user's — doc/guide/allocazione.md § Esposizione. **And a shared
   per-NAME one** (`fund-identity-cache`, 2026-10-22: EODHD's answer for a broker's product name — 90 days matched,
   7 days a miss, an `unavailable` never cached, one call per distinct name; doc/guide/collegamenti.md § Azimut).
+  **And a shared per-MARKET one** (`crypto-price-cache/okx-spot`, 2026-11-30: ONE document holding the whole OKX spot
+  ticker map, no `userId`, `read, write: if false`, 5-min TTL, a stale map served when the source fails —
+  doc/guide/patrimonio.md § Crypto prices).
 - **A server-owned materialized summary is fresh only while every write to an input invalidates it**
   (`dashboardOverviewSummaries/{userId}`, 2026-10-03): a new writer owes its invalidation in the same commit; fresh =
   no `invalidatedAt`, same `sourceVersion`, same Italian day, ≤ 6 h; rebuilt in `after()` under a precondition —
@@ -389,7 +392,7 @@ file used to carry.
 - A Borsa Italiana bond quote is `% of par`, always, and `lib/utils/bondPricing.ts` is the ONE conversion (`quote / 100 × nominal × coefficient`, nominal **1 €** by default). Never re-implement it; never guard it on `nominal > 1` again (issue #340).
 - Every G/P, tax estimate, YOC and PMC cell stands EUR against EUR through `lib/utils/costBasisEur.ts` (`costBasisPerUnitEur`, fees included); `undefined` without a EUR PMC — print nothing, never dollars against euros.
 - Δ columns are UNIT-PRICE variations, not P&L; `isHeld` (`quantity > 0`) gates every count/share/sum; numbers not in the payload are born in `patrimonioSummary.ts`; the page owns every dialog.
-- Il resto — the «Mutuo» tile (interest measured only from the settled instalments, `mortgageSummary.ts`), the split class chip of a composite instrument (`describeAssetClassChip`), BTP€i, the «Andamento» view, `hasCostBasis`, `MIN_ANNUALIZABLE_DAYS`, the instrument driver, `suggestIsLiquid`, the cash-account picker rule, the article helpers, the failed-overview branch, the `averageCostEur` backfill — in `doc/guide/patrimonio.md`.
+- Il resto — the «Mutuo» tile (interest measured only from the settled instalments, `mortgageSummary.ts`), the split class chip of a composite instrument (`describeAssetClassChip`), BTP€i, the «Andamento» view, `hasCostBasis`, `MIN_ANNUALIZABLE_DAYS`, the instrument driver, `suggestIsLiquid`, the cash-account picker rule, the article helpers, the failed-overview branch, the `averageCostEur` backfill, the visible TER prefill and its one-shot manual backfill — in `doc/guide/patrimonio.md`.
 
 ### Asset Trade Ledger → `doc/guide/registro-operazioni.md`
 - ALL trade money-math (replay, PMC, realized P&L, XIRR, invested capital) lives in `assetTransactionUtils.ts`, pure; the service/route layer is a thin atomic writer. A new `AssetTransactionType` updates the replay switch, the zod schema AND `TransactionDialog`.
