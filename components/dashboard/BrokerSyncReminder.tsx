@@ -11,17 +11,25 @@ import { BROKER_DISPLAY_NAME, formatLastSyncDate } from '@/lib/hooks/useBrokerCo
  * Checks broker sync status on app open and shows a reminder if any configured
  * broker hasn't been synced in 30+ days.
  *
+ * Binance is deliberately left out of this reminder: it is excluded from the
+ * nudge, so an outdated Binance connection never opens the toast.
+ *
  * Runs once per session per owner (tracked in sessionStorage).
  * Only shows for owners who have at least one broker connected.
  */
 export function BrokerSyncReminder() {
   useAuth(); // ensures auth is resolved
   const { ownerId } = useActiveAccount();
-  const { status, anyConnected, anyNeedsUpdate } = useBrokerSyncStatus(ownerId ?? '', !!ownerId);
+  const { status, anyConnected } = useBrokerSyncStatus(ownerId ?? '', !!ownerId);
   const shownRef = useRef(false);
 
   useEffect(() => {
-    if (!ownerId || !anyConnected || !anyNeedsUpdate || shownRef.current) return;
+    if (!ownerId || !anyConnected || shownRef.current) return;
+
+    // Binance is excluded from the reminder (see the component's doc comment).
+    const monitored = status.filter((s) => s.broker !== 'binance');
+    const outdated = monitored.filter((s) => s.needsUpdate);
+    if (outdated.length === 0) return;
 
     // Check sessionStorage to avoid showing multiple times per session
     const sessionKey = `brokerSyncReminder:${ownerId}`;
@@ -30,15 +38,12 @@ export function BrokerSyncReminder() {
     shownRef.current = true;
     sessionStorage.setItem(sessionKey, '1');
 
-    const outdated = status.filter((s) => s.needsUpdate);
-    if (outdated.length === 0) return;
-
     const lines = outdated.map(
       (s) => `• ${BROKER_DISPLAY_NAME[s.broker]}: ultima sincronizzazione ${formatLastSyncDate(s.lastSyncAt)} (${s.daysSinceSync} giorni fa)`
     );
 
     toast(
-      `Collegamenti broker da aggiornare (${outdated.length} su ${status.filter((s) => s.connected).length})`,
+      `Collegamenti broker da aggiornare (${outdated.length} su ${monitored.filter((s) => s.connected).length})`,
       {
         description: (
           <div className="text-left text-sm leading-relaxed">
@@ -57,7 +62,7 @@ export function BrokerSyncReminder() {
         },
       }
     );
-  }, [ownerId, anyConnected, anyNeedsUpdate, status]);
+  }, [ownerId, anyConnected, status]);
 
   return null;
 }
