@@ -96,8 +96,8 @@ export async function updateUserAssetPrices(
       };
     }
 
-    // Crypto is quoted by the exchange, not by Yahoo: `OKX-BTC` is not a Yahoo symbol and a
-    // `BINANCE-BTC` row has no ISIN to resolve. It leaves the Yahoo batch here.
+    // Crypto is quoted by the exchange, not by Yahoo: `OKX-BTC` is not a Yahoo symbol and a coin
+    // row has no ISIN to resolve. It leaves the Yahoo batch here.
     const cryptoAssets = updatableAssets.filter((asset) => asset.type === 'crypto');
     const marketAssets = updatableAssets.filter((asset) => asset.type !== 'crypto');
 

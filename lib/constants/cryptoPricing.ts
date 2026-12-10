@@ -3,9 +3,9 @@
  *
  * The source is OKX's PUBLIC spot tickers: one unauthenticated GET answers the whole market
  * (1256 pairs on 2026-11-30), so a deployment pays one request per TTL whatever the number of
- * coins it tracks. It is deliberately INDEPENDENT of the broker clients (`okxClient.ts` /
- * `binanceClient.ts`): removing a broker integration must never remove the ability to price a
- * crypto position (doc/guide/patrimonio.md § Crypto prices).
+ * coins it tracks. It is deliberately INDEPENDENT of the broker client (`okxClient.ts`): removing
+ * a broker integration must never remove the ability to price a crypto position
+ * (doc/guide/patrimonio.md § Crypto prices).
  */
 
 /** Admin-SDK-only collection holding the last full ticker map (AGENTS.md § Caching). */

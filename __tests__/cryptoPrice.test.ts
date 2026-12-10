@@ -20,7 +20,6 @@ describe('cryptoCoinOf', () => {
 
   it('accepts the shapes the importers and the dialog produce', () => {
     expect(cryptoCoinOf({ type: 'crypto', ticker: 'OKX-BTC' })).toBe('BTC');
-    expect(cryptoCoinOf({ type: 'crypto', ticker: 'BINANCE-BTC' })).toBe('BTC');
     expect(cryptoCoinOf({ type: 'crypto', ticker: 'BTC-EUR' })).toBe('BTC');
     expect(cryptoCoinOf({ type: 'crypto', ticker: 'BTCEUR' })).toBe('BTC');
     expect(cryptoCoinOf({ type: 'crypto', ticker: 'btc' })).toBe('BTC');

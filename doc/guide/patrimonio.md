@@ -35,15 +35,15 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   makes ONE unauthenticated GET (`/api/v5/market/tickers?instType=SPOT`, 1256 pairs) and
   `lib/server/cryptoPriceService.ts` caches the map in `crypto-price-cache/okx-spot` (Admin SDK only, no `userId`) for
   **5 minutes** — one request per TTL for the whole deployment, whatever the number of coins. `lib/utils/cryptoPrice.ts`
-  derives the coin (`OKX-BTC` / `BINANCE-BTC` / `BTC-EUR` / `BTCEUR` → `BTC`), tries the `-EUR` pair first and converts
+  derives the coin (`OKX-BTC` / `BTC-EUR` / `BTCEUR` → `BTC`), tries the `-EUR` pair first and converts
   the USD-pegged ones (`-USDT` / `-USDC` / `-USD`) with the day's USD→EUR rate. **The source is deliberately NOT
   `okxClient.ts`**: that is the broker's signed account reader, and removing the broker integration must not remove the
   ability to price a position. `priceUpdater.ts` takes crypto OUT of the Yahoo batch, writes `currentPrice` in EUR and
   **deletes `currentPriceEur`** (a stale conversion would win in `unitPriceEur`); a coin with no pair keeps its last
   price and is reported failed — never written as 0, and the «Aggiorna» toast NAMES it (`Senza prezzo: Bitcoin`), since
   the fix is renaming the asset. **A hand-inserted coin needs only the SYMBOL** (`BTC`, `ETH`, `SOL`; `BTC-USD` and
-  `btc` also resolve) — the `OKX-`/`BINANCE-` prefix is the importer's identity, never part of the coin, and a free-text
-  name (`Bitcoin`) is not a market symbol and stays unpriced. New OKX/Binance/Scalable imports are born
+  `btc` also resolve) — the `OKX-` prefix is the importer's identity, never part of the coin, and a free-text
+  name (`Bitcoin`) is not a market symbol and stays unpriced. New OKX/Scalable imports are born
   `autoUpdatePrice: true`; `npm run crypto:auto-update:dry|apply` backfills the documents that predate it (the
   rehearsal NAMES each coin: `false` is also what the per-asset switch writes, and Firestore cannot tell the two apart),
   and that switch still wins.

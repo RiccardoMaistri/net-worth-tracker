@@ -1,6 +1,6 @@
 /**
  * The OKX half of «Collegamenti» — read-only sync of trading, funding, Simple Earn and On-chain
- * Earn, every coin tracked as a `crypto` asset labelled «OKX». Same shape as the Binance tile:
+ * Earn, every coin tracked as a `crypto` asset labelled «OKX». Same shape as the other broker tiles:
  * the API key lives in the server environment, «Sincronizza» reads, builds the plan
  * (`buildOkxImportPlan`) and saves new coins and moved prices. Quantities stay the Registro's.
  */
