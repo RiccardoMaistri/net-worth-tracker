@@ -1,8 +1,8 @@
 /**
  * OKX read-only bridge — the pure layer behind the POC route and `scripts/okxPoc.mts`.
  *
- * Same shape as `binanceImport.ts` (tolerant parse → aggregation → totals, no I/O), with the
- * differences the OKX wire imposes:
+ * Same shape as the other broker import modules (tolerant parse → aggregation → totals, no I/O),
+ * with the differences the OKX wire imposes:
  *
  * 1. **OKX ALREADY KNOWS THE COST BASIS.** `/api/v5/account/balance` returns, per currency:
  *    `openAvgPx` / `spotUpl` / `spotUplRatio` (the AVERAGE cost method) and

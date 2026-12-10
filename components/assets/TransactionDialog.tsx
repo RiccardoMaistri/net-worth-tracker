@@ -220,9 +220,7 @@ export function TransactionDialog({ open, onClose, asset, transaction }: Transac
       ? 'Scalable Capital'
       : brokerSource === 'traderepublic'
         ? 'Trade Republic'
-        : brokerSource === 'binance'
-          ? 'Binance'
-          : '';
+        : '';
 
   const {
     register,

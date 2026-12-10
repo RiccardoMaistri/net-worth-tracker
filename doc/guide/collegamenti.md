@@ -5,9 +5,6 @@
 > `components/settings/broker/TradeRepublicConnectionTile.tsx`,
 > `components/settings/broker/IntesaSanpaoloConnectionTile.tsx`,
 > `components/settings/broker/AzimutConnectionTile.tsx`,
-> `components/settings/broker/BinanceConnectionTile.tsx`,
-> `lib/utils/binanceImport.ts` (parser, prezzo EUR e piano), `lib/server/binanceClient.ts` (richieste
-> firmate, whitelist di sola lettura), `app/api/broker/binance/read`,
 > `lib/server/okxClient.ts` (POC OKX in sola lettura), `lib/utils/okxPortfolio.ts` (il P&L spot e i
 > totali), `app/api/broker/okx/poc`, `scripts/okxPoc.mts`,
 > `lib/utils/scalableImport.ts` o `lib/utils/tradeRepublicImport.ts` (i mapping puri),
@@ -43,7 +40,7 @@
 ## I cinque ponti, e cosa li distingue
 
 - **Ogni broker è un componente e un modulo puri propri.** `BrokerConnectionsSection` possiede la
-   pagina e nient'altro: tre tile in una griglia `items-start`. Il resto — come si ottiene la
+   pagina e nient'altro: cinque tile in una griglia `items-start`. Il resto — come si ottiene la
    sessione o il file, cosa contiene il payload, quali cifre si possono scrivere — è diverso per
    broker, e accorparlo avrebbe prodotto un file da 700 righe con un `broker ===` in ogni ramo. La
    griglia usa `items-start` perché le colonne hanno altezze diverse: senza, la più corta verrebbe
@@ -413,72 +410,6 @@
 - **Anteprima e persistenza**: le posizioni nuove nascono con `exchange: 'Azimut'` e `autoUpdatePrice: false`; un fondo senza codice nasce con l'ISIN trovato (è la sua `ticker`), quindi riconoscibile al prossimo import e alla ricerca del suo mix. Un asset già tracciato **non cambia identità**: se non ha ISIN e la ricerca ne trova uno, il piano lo scrive (`identity-update`, una scrittura di metadati) e **non sostituisce mai** un ISIN già presente — e non riscrive mai il ticker. Solo i metadati di sincronizzazione sono salvati in `brokerConnections/{ownerId}/brokers/azimut`.
 - **FundFacts è stato scartato**: l'API richiede una chiave (`ffk_…`) anche per la ricerca, e il suo indice pubblico elenca 533 ISIN — non le due Fidelity in questione. EODHD l'ha sostituito perché la Search non richiede un piano a pagamento (i fundamentals sì), quindi una chiave `EODHD_API_TOKEN` server-side e il modulo `lib/server/eodhd/fundIdentityService.ts`.
 
-## Binance — sola lettura con la chiave del server (`binanceImport.ts`, `binanceClient.ts`)
-
-- **Un'API key per ISTANZA, non per utente.** `BINANCE_API_KEY` e `BINANCE_API_SECRET` stanno
-  nell'ambiente del server (`.env.local`, SETUP.md → Binance Sync) e non in Firestore: è la scelta del
-  proprietario, e ha un costo dichiarato — **un solo account Binance per deploy**. Chi apre l'app da
-  un altro account vedrebbe lo stesso Binance, quindi il collegamento è per chi ospita l'app per sé.
-  Senza chiave la route risponde 503 con le parole del tile, non un errore generico. La chiave va
-  creata con **«Enable Reading» e nient'altro**: la whitelist sotto è il secondo lucchetto, non il
-  primo.
-- **La garanzia di sola lettura è STRUTTURALE** (`READ_ENDPOINTS`): un elenco chiuso di cinque
-  endpoint (`/api/v3/account`, `get-funding-asset`, le due `simple-earn/*/position`,
-  `ticker/price`). `get-funding-asset` è una `POST`, ma Binance la definisce una query. Aggiungere
-  una voce che scrive è il cambio che questa guida vieta, come per Scalable e Trade Republic.
-- **Ogni tentativo è firmato di nuovo.** Il retry su 429/418 riusava timestamp e firma del primo
-  tentativo: dopo l'attesa (fino a 60 secondi) la richiesta usciva dalla `recvWindow` e tornava
-  `-1021`. Misurato nello script da cui questo ponte è nato (`binance_test.py`, 6 simboli persi in
-  una scansione parallela). `recvWindow` è al massimo consentito (60 s).
-- **Una moneta, un asset, wallet sommati.** Spot, Funding e Simple Earn (flessibile + bloccato) sono
-  tre posti dove sta la stessa moneta: `aggregateBinanceHoldings` li somma e il tile ne nomina i
-  wallet. **Tutto è `type: 'crypto'`, `assetClass: 'crypto'`, `exchange: 'Binance'`, stablecoin
-  comprese** — la categoria la sceglie il proprietario, non la sync. `EUR` è scartato: un saldo
-  fiat è un conto, non una posizione crypto.
-- **Il prezzo lo dà Binance, il ticker lo dà Yahoo.** `currentPrice` è il prezzo EUR di Binance
-  (`resolveBinanceEurPrice`: coppia diretta, inversa, poi via USDT), così un asset nuovo non entra
-  a 0. Il ticker è `<MONETA>-EUR` **solo** se la route ha verificato che Yahoo lo quota in EUR
-  (`withYahooTickers`); altrimenti l'asset nasce `BINANCE-<MONETA>` a prezzo manuale e la sync ne
-  tiene fresco il prezzo (`price-update`, solo per gli asset a prezzo manuale e solo se è cambiato).
-  Indovinare un simbolo Yahoo che non esiste lascerebbe l'asset senza quotazione a ogni refresh.
-- **Il match col tracciato è per etichetta E identità.** Un asset è «di Binance» se ha
-  `exchange: 'Binance'` e ticker `<MONETA>-EUR` o `BINANCE-<MONETA>`. L'etichetta da sola
-  prenderebbe un asset fatto a mano; il ticker da solo fonderebbe il BTC di Trade Republic con
-  quello di Binance e ne farebbe uno scostamento fittizio.
-- **Quantità e P/L sono del Registro, come per ogni broker.** La sync crea le monete NUOVE e non
-  scrive la quantità di una esistente: uno scostamento è un avviso da riconciliare con una
-  rettifica. **Il P/L non lo calcola la sync**: lo calcola l'app confrontando il valore con
-  `averageCostEur` del Registro. Un asset appena creato dalla sync NON ha costo medio finché non si
-  importa le operazioni (vedi sotto, avviene nello stesso passo di **Sincronizza**): senza, niente P/L.
-- **Un wallet non letto è un AVVISO, mai un wallet vuoto.** Spot è l'unica lettura che può far
-  fallire la sync (senza non c'è portafoglio); Funding ed Earn sono opzionali e, se falliscono,
-  tornano in `warnings`. Una quantità silenziosamente corta si leggerebbe come scostamento dal
-  Registro.
-- **Sotto 1 € una moneta NUOVA non viene creata** (`BINANCE_MIN_NEW_VALUE_EUR`) e una senza prezzo
-  in EUR neppure: la polvere seppellirebbe le posizioni vere e un prezzo a 0 farebbe calare il
-  patrimonio. Entrambe sono NOMINATE nell'anteprima, non scartate in silenzio.
-- **Un solo pulsante, due passi** (2026-10-28): **Sincronizza** legge i wallet, salva monete nuove e
-  prezzi, poi importa SUBITO le operazioni, senza anteprima intermedia né modale: le monete devono
-  esistere prima, o i trade non hanno uno strumento su cui atterrare. Se l'import fallisce le monete
-  restano salvate e l'esito lo dice; la route ricalcola il piano sul registro corrente e scrive solo
-  le righe importabili, il resto è elencato nell'esito.
-- **Storico operazioni** (`app/api/broker/binance/trades`, `lib/utils/binanceTradeImport.ts`): stessa
-  route e scrittura idempotente per `sourceRef` degli altri broker (`source: 'binance'`). Legge Spot (`myTrades` dei soli simboli delle monete
-  oggi in mano), Convert, acquisti con carta/bonifico in EUR, Dust → BNB e reward Earn, e ogni
-  **gamba** è un BUY o SELL di UNA moneta valutata in EUR **al giorno** con le kline 1d pubbliche
-  (coppia `<MONETA>EUR`, altrimenti `<MONETA>USDT` / `EURUSDT`, ±1 giorno). Un trade Spot sono due
-  gambe (vendi la quota, compri la base); la commissione in un terzo asset è una terza gamba.
-  Il join con l'asset è `trade.coin` + etichetta «Binance» + ticker della moneta (`findAssetByCoin`).
-- **Una vendita non supera mai ciò che lo storico ha comprato.** Depositi, prelievi e trasferimenti
-  non portano costo e NON sono importati, quindi una moneta può uscire con più unità vendute che
-  acquistate: il Registro rifiuterebbe la vendita (422). Il parser tiene un saldo corrente per moneta,
-  taglia la vendita alla parte coperta e dichiara il resto fra «righe non sono operazioni». Lo stesso
-  elenco porta le letture fallite (`readWarnings`). Una gamba senza prezzo storico in EUR è esclusa
-  con il motivo, mai scritta a 0.
-- **Fuori scope, dichiarato**: liquidità EUR; depositi, prelievi e trasferimenti (quindi la quantità del
-  Registro può restare sotto il saldo reale: è lo scostamento che la sync già segnala); monete vendute
-  del tutto prima di oggi (i simboli scansionati sono quelli delle monete in mano); storico oltre 4 anni.
-
 ## OKX — POC di sola lettura (`okxClient.ts`, `okxPortfolio.ts`, `scripts/okxPoc.mts`)
 
 > **Cos'è e cosa non è.** Un POC: legge il conto e ne stampa il P&L, non crea asset e non scrive
@@ -519,7 +450,7 @@
 - **Un P/L che nessuna moneta riporta è `null`, non zero.** Un conto in multi-currency margin
   (`acctLv=2`) non ha costo medio spot: OKX restituisce `openAvgPx`/`spotUpl`/`spotBal` vuoti per
   tutte le valute (i campi esistono, sono `""`), quindi il totale è **assente** e si stampa «—».
-  In quel modo il P/L del ponte dovrà venire dal Registro, come per Binance.
+  In quel modo il P/L del ponte dovrà venire dal Registro, come per ogni altro broker.
 - **`eqUsd` è il valore autorevole del trading** (`eq` può essere in USD nel multi-currency
   margin), mentre `cashBal` è la quantità in moneta. Il POC usa `eqUsd` per il valore e
   `cashBal` (poi `spotBal`) per la quantità; un conto a margine con prestiti non è modellato, e
@@ -532,13 +463,13 @@
   chiave (`x-simulated-trading: 1`).
 - **Sola lettura è STRUTTURALE**: `READ_ENDPOINTS` è un elenco chiuso di cinque GET (balance,
   funding, positions, tickers, server time). Aggiungerne una che scrive è il cambio che questa
-  guida vieta, come per Binance e Trade Republic. La chiave va creata con il solo permesso di
+  guida vieta, come per Trade Republic. La chiave va creata con il solo permesso di
   lettura: la whitelist è il secondo lucchetto.
 - **Ogni tentativo è firmato di nuovo**, e l'orologio si misura da `/api/v5/public/time`: la
   firma è `Base64(HMAC-SHA256(timestamp + 'GET' + requestPath + body))` sul path CON la query.
   Un `50102` (timestamp scaduto) risincronizza e riprova; un `50011`/429 aspetta e riprova.
 - **La route è ristretta all'owner.** `OKX_ALLOWED_EMAIL` è una lista separata da virgole,
-  server-side (default: l'email dell'owner, come Binance): la chiave è di UN account per deploy, e
+  server-side (default: l'email dell'owner): la chiave è di UN account per deploy, e
   un viewer con una sessione non deve poter leggere il portafoglio dell'host. La route è
   owner-scoped (`assertCanAccessAccount`) anche se non scrive nulla.
 - **Il cambio USD→EUR è dichiarato.** OKX quota e calcola il P&L in USD; l'euro è
@@ -628,3 +559,24 @@
   pubblicata» ha una classe MISURATA dal mix (R-CO Valor, 75,6% azioni) — non è una deduzione dal
   nome. Il mix lo pubblica Yahoo, e non per tutti: misurato 2026-10-27, Fidelity Global Dividend
   (`LU0605515377`) e Morgan Stanley Global Brands (`LU0119620416`) hanno l'ISIN ma nessun mix.
+
+## Un ponte rimosso — Binance (2026-12-10)
+
+- **Il ponte non esiste più.** Sono spariti `app/api/broker/binance/{read,trades}`,
+  `lib/server/binanceClient.ts`, `lib/utils/binanceAccess.ts`, `lib/utils/binanceImport.ts`,
+  `lib/utils/binanceTradeImport.ts` e la tile; `BROKERS`, `BROKER_DISPLAY_NAME`, la mappa delle
+  route di import e l'unione `AssetTransactionSource` (con il suo schema zod) non lo nominano più,
+  e `BINANCE-` non è più un prefisso di ticker in `cryptoPrice.ts`. `BINANCE_API_KEY` e
+  `BINANCE_API_SECRET` vanno tolti anche dalle variabili di Vercel: il codice non li legge, ma
+  resterebbero credenziali vive.
+- **I dati già importati li toglie uno script una tantum, non la pagina.**
+  `scripts/removeBinanceData.mts` (`npm run binance:cleanup:dry|apply`) trova gli asset con
+  `exchange: 'Binance'` o ticker `BINANCE-*`, ne elenca i nomi nel dry-run, scrive un backup JSON
+  datato in `backups/` e poi elimina asset, operazioni (comprese le righe orfane con
+  `source: 'binance'`), dividendi, `brokerConnections/{ownerId}/brokers/binance`, le assegnazioni
+  agli obiettivi che li puntano e le cache `dashboardOverviewSummaries`/`performance-cache`.
+  `monthly-snapshots` resta: è storia del patrimonio, non un riferimento vivo.
+- **L'ordine è: deploy del codice, poi cleanup.** Finché la sync Binance è in produzione, una
+  lettura può ricreare l'asset appena cancellato; con il ponte già rimosso non esiste più nessuno
+  che lo scriva. Il dry-run si legge prima di `--apply`: un asset creato a mano con broker
+  «Binance» ha la stessa identità di uno importato, e solo l'elenco dei nomi lo distingue.

@@ -37,7 +37,7 @@ import type { OkxHolding } from './okxPortfolio'
 /** Broker label written on every OKX coin. */
 export const OKX_EXCHANGE = 'OKX' as const
 
-/** Italian default on crypto gains, the same the dialogs (and Binance) suggest. */
+/** Italian default on crypto gains, the same the dialogs suggest. */
 export const OKX_DEFAULT_TAX_RATE = 26
 
 /** Below this EUR value a NEW coin is not created: dust would bury the real positions. */
@@ -112,9 +112,9 @@ function isOkxAssetOf(asset: OkxExistingAsset, ccy: string): boolean {
 }
 
 /**
- * Same rules as Binance: new coins are created, a manually priced coin gets the OKX price, the
- * quantity of an existing coin belongs to the Registro (a mismatch is a warning, never a write).
- * EUR fiat is a cash balance, not a crypto position: skipped.
+ * Same rules as the other broker imports: new coins are created, a manually priced coin gets the
+ * OKX price, the quantity of an existing coin belongs to the Registro (a mismatch is a warning,
+ * never a write). EUR fiat is a cash balance, not a crypto position: skipped.
  */
 export function buildOkxImportPlan(
   holdings: OkxHolding[],

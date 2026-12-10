@@ -6,7 +6,7 @@
  * 1. WHICH COIN is this asset? `cryptoCoinOf` reads the structured fields first
  *    (`okxInstrumentId`, then `ticker`) and the free-text `displayTicker` only as a last resort,
  *    because an alias the user typed is not a market symbol. It accepts the shapes the importers
- *    and the dialog produce: `OKX-BTC`, `BINANCE-BTC`, `BTC-EUR`, `BTCEUR`, `BTC-USDT`.
+ *    and the dialog produce: `OKX-BTC`, `BTC-EUR`, `BTCEUR`, `BTC-USDT`.
  * 2. WHICH PAIR quotes it? `cryptoPairCandidates` — the EUR pair first (no FX), then the
  *    USD-pegged ones.
  * 3. HOW MANY EURO is it? `resolveCryptoEurPrice` turns the ticker map into one EUR unit price,
@@ -38,8 +38,8 @@ export interface CryptoPriceQuote {
   pair: string;
 }
 
-/** Broker prefixes a synced asset carries in its `ticker` (`OKX-BTC`, `BINANCE-BTC`). */
-const BROKER_PREFIXES = ['OKX-', 'BINANCE-', 'COINBASE-', 'KRAKEN-'];
+/** Broker prefixes a synced asset carries in its `ticker` (`OKX-BTC`). */
+const BROKER_PREFIXES = ['OKX-', 'COINBASE-', 'KRAKEN-'];
 
 /** A bare coin symbol: letters and digits only, never a sentence. */
 const COIN_PATTERN = /^[A-Z0-9]{2,15}$/;
@@ -48,7 +48,7 @@ const COIN_PATTERN = /^[A-Z0-9]{2,15}$/;
 const COIN_SUFFIXES = ['USDT', 'USDC', 'EUR', 'USD'];
 
 /**
- * `BTC-USDT` → `BTC`, `BINANCE-BTC` → `BTC`, `BTCEUR` → `BTC`, `btc` → `BTC`.
+ * `BTC-USDT` → `BTC`, `OKX-BTC` → `BTC`, `BTCEUR` → `BTC`, `btc` → `BTC`.
  * Returns null for anything that is not a coin symbol (a fund name, an empty ticker).
  */
 function normalizeCoin(raw: string | null | undefined): string | null {
