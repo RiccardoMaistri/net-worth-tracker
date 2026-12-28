@@ -11,9 +11,6 @@ import { BROKER_DISPLAY_NAME, formatLastSyncDate } from '@/lib/hooks/useBrokerCo
  * Checks broker sync status on app open and shows a reminder if any configured
  * broker hasn't been synced in 30+ days.
  *
- * Binance is deliberately left out of this reminder: it is excluded from the
- * nudge, so an outdated Binance connection never opens the toast.
- *
  * Runs once per session per owner (tracked in sessionStorage).
  * Only shows for owners who have at least one broker connected.
  */
@@ -26,9 +23,8 @@ export function BrokerSyncReminder() {
   useEffect(() => {
     if (!ownerId || !anyConnected || shownRef.current) return;
 
-    // Binance is excluded from the reminder (see the component's doc comment).
-    const monitored = status.filter((s) => s.broker !== 'binance');
-    const outdated = monitored.filter((s) => s.needsUpdate);
+    // A connection is outdated past 30 days; the reminder names every one of them.
+    const outdated = status.filter((s) => s.needsUpdate);
     if (outdated.length === 0) return;
 
     // Check sessionStorage to avoid showing multiple times per session
@@ -43,7 +39,7 @@ export function BrokerSyncReminder() {
     );
 
     toast(
-      `Collegamenti broker da aggiornare (${outdated.length} su ${monitored.filter((s) => s.connected).length})`,
+      `Collegamenti broker da aggiornare (${outdated.length} su ${status.filter((s) => s.connected).length})`,
       {
         description: (
           <div className="text-left text-sm leading-relaxed">

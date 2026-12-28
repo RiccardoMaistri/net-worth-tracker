@@ -1,11 +1,11 @@
 /**
  * Broker connections — the «Collegamenti» tab: read-only sync from the brokers this app speaks to.
  *
- * Three providers, three components, one rule: an import only ever READS. Scalable goes through the
+ * Five providers, five components, one rule: an import only ever READS. Scalable goes through the
  * `sc` CLI on the hosting machine and can be rebuilt from pasted JSON when the binary is missing;
- * Trade Republic is reached over HTTP with a session this server holds; Intesa Sanpaolo is a file
- * import (its `.xlsx` portfolio export) parsed in the browser. None writes to the broker, and each
- * says so in its own tile.
+ * Trade Republic is reached over HTTP with a session this server holds; Intesa Sanpaolo and Azimut
+ * are file imports (their `.xlsx` portfolio exports) parsed in the browser; OKX is read with the
+ * server's own key. None writes to the broker, and each says so in its own tile.
  *
  * The providers are siblings rather than a switch inside one component: the shared part is a
  * `Tile` with a reading, a preview and a save, and everything else — how the session is obtained,
@@ -20,9 +20,7 @@ import { TradeRepublicConnectionTile } from '@/components/settings/broker/TradeR
 import { IntesaSanpaoloConnectionTile } from '@/components/settings/broker/IntesaSanpaoloConnectionTile';
 import { AzimutConnectionTile } from '@/components/settings/broker/AzimutConnectionTile';
 import { useAuth } from '@/contexts/AuthContext';
-import { canUseBinance } from '@/lib/utils/binanceAccess';
 import { canUseOkx } from '@/lib/utils/okxAccess';
-import { BinanceConnectionTile } from '@/components/settings/broker/BinanceConnectionTile';
 import { OkxConnectionTile } from '@/components/settings/broker/OkxConnectionTile';
 
 interface BrokerConnectionsSectionProps {
@@ -42,7 +40,6 @@ export function BrokerConnectionsSection({ ownerId, disabled = false }: BrokerCo
       <TradeRepublicConnectionTile ownerId={ownerId} disabled={disabled} />
       <IntesaSanpaoloConnectionTile ownerId={ownerId} disabled={disabled} />
       <AzimutConnectionTile ownerId={ownerId} disabled={disabled} />
-      {canUseBinance(user?.email) && <BinanceConnectionTile ownerId={ownerId} disabled={disabled} />}
       {canUseOkx(user?.email) && <OkxConnectionTile ownerId={ownerId} disabled={disabled} />}
     </div>
   );

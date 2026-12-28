@@ -3,7 +3,7 @@
  *
  * WHY A WHITELIST: an OKX key can carry Trading and Withdraw rights, and this client signs
  * whatever it is asked to. The guarantee that a read only READS is structural, the same posture
- * `binanceClient.ts` and `tradeRepublicClient.ts` take: the closed list below is the ONLY thing
+ * `tradeRepublicClient.ts` takes: the closed list below is the ONLY thing
  * that can be requested, and every entry is a GET. Adding a write is the change this file
  * forbids. The key should also be created with "Read" alone (and an IP whitelist): this list is
  * the second lock, not the first.
@@ -16,7 +16,7 @@
  * `timestamp + method + requestPath + body`, where `requestPath` is the path WITH its query
  * string and the timestamp is ISO 8601 with milliseconds. Every attempt is signed afresh: a
  * backoff that reused a timestamp crossed OKX's 30-second window and answered 50102 (the same
- * lesson `binanceClient.ts` records for Binance's `recvWindow`).
+ * lesson recorded for the other signed clients).
  *
  * The credentials are `OKX_API_KEY` / `OKX_API_SECRET` / `OKX_API_PASSPHRASE` in the server
  * environment: one OKX account per deployment. They never reach the client, and no document
