@@ -6,11 +6,11 @@
  * were one file until the second provider arrived, and a single 700-line component with a
  * provider switch inside it would have made every Scalable edit a merge hazard.
  *
- * Two ways in, one plan out. «Sincronizza» calls POST /api/broker/scalable/read (the server runs
+ * One way in, one plan out. «Sincronizza» calls POST /api/broker/scalable/read (the server runs
  * ONLY the three whitelisted read commands under the caller's own broker profile — one
  * `XDG_CONFIG_HOME` per whitelisted email, so two people on one host never share a session).
- * Otherwise — hosted run, missing binary — the same plan is built from pasted `--json` output.
- * Either way the preview is explicit and saving writes through the standard asset services:
+ * On a hosted run or a missing binary the read fails and says so: there is no manual fallback.
+ * The preview is explicit and saving writes through the standard asset services:
  *   - new positions → createAsset (auto-priced: the daily updater quotes the resolved symbol)
  *   - price moves → updateAssetMetadata (currentPrice only)
  *   - quantity mismatches on ledger types → drift warning, never a write
@@ -29,7 +29,6 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -51,9 +50,6 @@ import {
   buildScalableImportPlan,
   type ScalableImportPlan,
   mapScalableType,
-  parseScalableHoldingsJson,
-  parseScalableOverviewJson,
-  parseScalableOvernightJson,
   SCALABLE_CASH_ACCOUNT_NAME,
   SCALABLE_CASH_TICKER,
   SCALABLE_DEPOSIT_ACCOUNT_NAME,
@@ -61,7 +57,6 @@ import {
   ScalableHoldingInput,
   ScalableOvernightInput,
   ScalableOverviewInput,
-  ScalableParseError,
   type HoldingDiffKind,
 } from '@/lib/utils/scalableImport';
 import {
@@ -347,46 +342,17 @@ function loginFailureText(view: { error?: string }): string {
   return view.error ?? 'Collegamento non riuscito: riprova.';
 }
 
-/** The pasted `sc` output, parsed. The nested try is a module-level one, where the compiler is fine. */
-function parsePastedScalable(texts: { holdings: string; overview: string; overnight: string }) {
-  const { holdings } = parseScalableHoldingsJson(texts.holdings);
-  const overview = texts.overview.trim() !== '' ? parseScalableOverviewJson(texts.overview) : null;
-  let overnight: ScalableOvernightInput | null = null;
-  let overnightWarning: string | null = null;
-  if (texts.overnight.trim() !== '') {
-    try {
-      overnight = parseScalableOvernightJson(texts.overnight);
-    } catch (err) {
-      overnightWarning =
-        err instanceof ScalableParseError
-          ? `Deposito non vincolato non letto: ${err.message}`
-          : 'Deposito non vincolato non letto: testo non valido.';
-    }
-  }
-  return { holdings, overview, overnight, overnightWarning };
-}
-
-function pasteFailureText(err: unknown): string {
-  return err instanceof ScalableParseError
-    ? err.message
-    : "Testo non valido: ricontrolla l'output incollato.";
-}
-
 export function ScalableConnectionTile({ ownerId, disabled = false }: ScalableConnectionTileProps) {
   const queryClient = useQueryClient();
   const [connection, setConnection] = useState<BrokerConnection | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusText, setStatusText] = useState<string | null>(null);
-  const [holdingsText, setHoldingsText] = useState('');
   /** The trade-ledger import is a separate modal, not a step of the portfolio sync above. */
   const [tradeImportOpen, setTradeImportOpen] = useState(false);
-  const [overviewText, setOverviewText] = useState('');
-  const [overnightText, setOvernightText] = useState('');
   const [plan, setPlan] = useState<ReturnType<typeof buildScalableImportPlan> | null>(null);
   const [cashTarget, setCashTarget] = useState<string>(NEW_CASH_VALUE);
   const [depositTarget, setDepositTarget] = useState<string>(NEW_CASH_VALUE);
@@ -493,23 +459,6 @@ export function ScalableConnectionTile({ ownerId, disabled = false }: ScalableCo
     setSyncing(false);
   };
 
-  const handlePreviewFromText = async () => {
-    if (disabled) return;
-    setPreparing(true);
-    try {
-      const { holdings, overview, overnight, overnightWarning } = parsePastedScalable({
-        holdings: holdingsText,
-        overview: overviewText,
-        overnight: overnightText,
-      });
-      await buildPlan(holdings, overview, overnight, overnightWarning);
-      toast.success('Anteprima pronta: controlla le righe prima di salvare.');
-    } catch (err) {
-      setError(pasteFailureText(err));
-    }
-    setPreparing(false);
-  };
-
   const handleStartLogin = async () => {
     if (disabled) return;
     setLinking(true);
@@ -598,7 +547,7 @@ export function ScalableConnectionTile({ ownerId, disabled = false }: ScalableCo
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={handleSync} disabled={disabled || syncing || preparing || loading} className="h-10">
+            <Button onClick={handleSync} disabled={disabled || syncing || loading} className="h-10">
               {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               {syncing ? 'Lettura…' : 'Sincronizza'}
             </Button>
@@ -624,9 +573,7 @@ export function ScalableConnectionTile({ ownerId, disabled = false }: ScalableCo
               is the only path that writes operations, and it previews before it does. One button
               would make «I synced» and «I imported my history» indistinguishable in the toast, and
               the second is the one that changes plusvalenze.
-              Gated on `connection` (a live `sc` session) and NOT offered in the pasted-JSON path:
-              a hand-pasted payload has no detail reads behind it, so there is nothing to import
-              without the CLI. */}
+              Gated on `connection` (a live `sc` session): the detail reads need the CLI. */}
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             <Button
               variant="outline"
@@ -806,64 +753,6 @@ export function ScalableConnectionTile({ ownerId, disabled = false }: ScalableCo
               </div>
             </div>
           )}
-
-          <div className="flex flex-col gap-2 border-t border-border pt-3">
-            <p className="text-[12px] leading-[1.45] text-muted-foreground">
-              Senza server locale (o se «Sincronizza» fallisce): esegui sul tuo PC{' '}
-              <span className="font-mono">sc broker holdings --json</span>,{' '}
-              <span className="font-mono">sc broker overview --json</span> e{' '}
-              <span className="font-mono">sc overnight --json</span>, poi incolla qui gli output.
-            </p>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="scalable-holdings-json">Output di holdings</Label>
-              <Textarea
-                id="scalable-holdings-json"
-                value={holdingsText}
-                onChange={(e) => setHoldingsText(e.target.value)}
-                placeholder="Incolla l'output di sc broker holdings --json"
-                rows={4}
-                className="font-mono text-[12px]"
-                disabled={disabled}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="scalable-overview-json">Output di overview (opzionale, per la liquidità)</Label>
-              <Textarea
-                id="scalable-overview-json"
-                value={overviewText}
-                onChange={(e) => setOverviewText(e.target.value)}
-                placeholder="Incolla l'output di sc broker overview --json"
-                rows={3}
-                className="font-mono text-[12px]"
-                disabled={disabled}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="scalable-overnight-json">
-                Output di overnight (opzionale, per il deposito non vincolato)
-              </Label>
-              <Textarea
-                id="scalable-overnight-json"
-                value={overnightText}
-                onChange={(e) => setOvernightText(e.target.value)}
-                placeholder="Incolla l'output di sc overnight --json"
-                rows={3}
-                className="font-mono text-[12px]"
-                disabled={disabled}
-              />
-            </div>
-            <div>
-              <Button
-                variant="outline"
-                onClick={handlePreviewFromText}
-                disabled={disabled || preparing}
-                className="h-10"
-              >
-                {preparing && <Loader2 className="h-4 w-4 animate-spin" />}
-                {preparing ? 'Lettura composizioni…' : 'Anteprima dal testo'}
-              </Button>
-            </div>
-          </div>
         </div>
         <BrokerTradeImportDialog
           open={tradeImportOpen}

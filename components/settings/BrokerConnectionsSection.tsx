@@ -2,7 +2,7 @@
  * Broker connections — the «Collegamenti» tab: read-only sync from the brokers this app speaks to.
  *
  * Five providers, five components, one rule: an import only ever READS. Scalable goes through the
- * `sc` CLI on the hosting machine and can be rebuilt from pasted JSON when the binary is missing;
+ * `sc` CLI on the hosting machine (no manual fallback: without the binary the sync fails);
  * Trade Republic is reached over HTTP with a session this server holds; Intesa Sanpaolo and Azimut
  * are file imports (their `.xlsx` portfolio exports) parsed in the browser; OKX is read with the
  * server's own key. None writes to the broker, and each says so in its own tile.
