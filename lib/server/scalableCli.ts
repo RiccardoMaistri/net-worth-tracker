@@ -184,7 +184,7 @@ export async function runScalableReadCommand(
     if (err?.code === 'ENOENT') {
       throw new ScalableCliError(
         503,
-        'Comando `sc` non trovato su questa macchina: installalo ed esegui `sc login`, oppure incolla l’output qui sotto a mano.'
+        'Comando `sc` non trovato su questa macchina: installalo ed esegui `sc login` e riprova.'
       );
     }
     if (err?.killed) {
@@ -273,7 +273,7 @@ export async function runScalableTradeCommand(
     if (err?.code === 'ENOENT') {
       throw new ScalableCliError(
         503,
-        'Comando `sc` non trovato su questa macchina: installalo ed esegui `sc login`, oppure incolla l’output qui sotto a mano.'
+        'Comando `sc` non trovato su questa macchina: installalo ed esegui `sc login` e riprova.'
       );
     }
     if (err?.killed) {

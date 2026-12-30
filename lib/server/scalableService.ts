@@ -80,14 +80,14 @@ export function getScalableProfileForEmail(email?: string | null): ScalableProfi
  * Refuse where the login flow cannot work. A serverless platform reclaims the instance
  * between requests: the child dies and the session write is lost, so the sync would report
  * a session that never existed. Better to say so once, at the point of the click — the
- * login route answers this as a 503 with the paste-JSON fallback as the remedy.
+ * login route answers this as a 503.
  */
 export function assertLongLivedHost(): void {
   const serverless =
     !!process.env.VERCEL || !!process.env.AWS_LAMBDA_FUNCTION_NAME || !!process.env.NETLIFY;
   if (serverless) {
     throw new Error(
-      'Il collegamento diretto richiede un server sempre attivo (una VM): su questo hosting la sessione andrebbe persa a ogni richiesta. Usa «Anteprima dal testo» incollando l’output della CLI.'
+      'Il collegamento diretto richiede un server sempre attivo (una VM): su questo hosting la sessione andrebbe persa a ogni richiesta.'
     );
   }
 }
@@ -223,7 +223,7 @@ function safeJsonParse(stdout: string): unknown {
     return JSON.parse(stdout);
   } catch {
     // A payload the CLI could not print as JSON is an empty history, not a crash: the preview then
-    // shows «nessuna operazione» and the raw text is still available to paste by hand.
+    // shows «nessuna operazione».
     return null;
   }
 }

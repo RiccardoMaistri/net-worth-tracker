@@ -511,10 +511,8 @@ Quindi funziona solo dove la CLI può eseguire e dove la sessione sopravvive fra
 l'altra. Vale per `next start` su una VM, e **non** per Vercel/Lambda: lì l'istanza viene
 reclamata e `assertLongLivedHost` rifiuta il click invece di fingere che funzioni.
 
-Su qualsiasi hosting il fallback resta il paste degli output (`sc broker holdings --json`,
-`sc broker overview --json`, `sc overnight --json`) nel riquadro «Anteprima dal testo»: stessi
-parser, stessa anteprima, stesse protezioni. Le regole del dominio sono in
-`doc/guide/collegamenti.md`.
+Non esiste un fallback manuale: senza un server sempre attivo con `sc` la sync si ferma con un
+errore 503. Le regole del dominio sono in `doc/guide/collegamenti.md`.
 
 ### 1. Abilita l'accesso nel profilo Scalable (prerequisito)
 

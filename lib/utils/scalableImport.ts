@@ -1,15 +1,15 @@
 /**
  * Scalable broker read-only bridge — the pure layer behind Impostazioni → Collegamenti.
  *
- * The `sc` CLI cannot run on the hosting (interactive OAuth device flow + OS keyring), so the
- * bridge is local: the user runs the two READ commands on their own machine and pastes the
- * `--json` output into the UI:
+ * The `sc` CLI runs on the app's server (`lib/server/scalableCli.ts`), which pipes its `--json`
+ * output into the pure parsers below:
  *   - `sc broker holdings --json` → positions (ISIN, quantity, quote, FIFO price)
  *   - `sc broker overview --json` → totals (valuation, securities, crypto → cash residual)
+ *   - `sc overnight --json` → the interest-bearing deposit balance
  *
  * This module parses those payloads, maps them onto `AssetFormData`, and builds an import plan
  * (new / price-update / quantity-drift / unchanged + cash). It performs NO I/O, runs NO
- * subprocess, stores NO token: the app never talks to Scalable, only to pasted text.
+ * subprocess, stores NO token: the app never talks to Scalable, only to the CLI's output.
  *
  * Shape tolerance is deliberate: the CLI prints the broker GraphQL fields
  * (`inventory.position.filled`, `quoteTick.midPrice`, `portfolioIsinPerformance.*`,
@@ -121,13 +121,11 @@ export class ScalableParseError extends Error {
 }
 
 function parseJsonDocument(raw: string, label: string): unknown {
-  if (raw.trim() === '') throw new ScalableParseError(`Incolla prima l'output di ${label}.`);
+  if (raw.trim() === '') throw new ScalableParseError(`Output di ${label} mancante.`);
   try {
     return JSON.parse(raw) as unknown;
   } catch {
-    throw new ScalableParseError(
-      `Il testo incollato non è un JSON valido: ricopia l'intero output di ${label}.`
-    );
+    throw new ScalableParseError(`L'output di ${label} non è un JSON valido.`);
   }
 }
 
@@ -193,7 +191,7 @@ function parseHoldingRow(row: unknown): ScalableHoldingInput | null {
 }
 
 /**
- * Parse the pasted `sc broker holdings --json` output. Rows without ISIN, with no positive
+ * Parse the `sc broker holdings --json` output. Rows without ISIN, with no positive
  * quantity or no usable price are skipped and counted; a duplicated ISIN keeps its first row.
  */
 export function parseScalableHoldingsJson(raw: string): {
@@ -244,7 +242,7 @@ function extractOverviewNode(doc: unknown): Record<string, unknown> {
   return doc;
 }
 
-/** Parse the pasted `sc broker overview --json` output (optional second input). */
+/** Parse the `sc broker overview --json` output (optional second input). */
 export function parseScalableOverviewJson(raw: string): ScalableOverviewInput {
   const node = extractOverviewNode(parseJsonDocument(raw, '`sc broker overview --json`'));
   // `extractOverviewNode` merges a found `valuation` object into the node, so its fields may
@@ -261,7 +259,7 @@ export function parseScalableOverviewJson(raw: string): ScalableOverviewInput {
   const cryptoValuation = toNumber(pickPath(node, ['cryptoValuation', 'cryptoValue', 'crypto'])) ?? 0;
   if (valuation === undefined || isNaN(valuation)) {
     throw new ScalableParseError(
-      'Totale non trovato: incolla per intero l’output di `sc broker overview --json`.'
+      'Totale non trovato nell’output di `sc broker overview --json`.'
     );
   }
   return {
@@ -294,7 +292,7 @@ export function parseScalableOvernightJson(raw: string): ScalableOvernightInput 
   );
   if (balance === undefined || isNaN(balance)) {
     throw new ScalableParseError(
-      'Saldo del deposito non trovato: incolla per intero l’output di `sc overnight --json`.'
+      'Saldo del deposito non trovato nell’output di `sc overnight --json`.'
     );
   }
   const nextPayout = toText(pickPath(node, ['next_payout_date', 'nextPayoutDate']));
@@ -511,7 +509,7 @@ const QTY_EPS = 1e-6;
 
 export interface ScalableImportPlan {
   holdings: HoldingDiff[];
-  /** Null when no overview was pasted: positions sync without the cash residual. */
+  /** Null when no overview was provided: positions sync without the cash residual. */
   cash: CashPlan | null;
   /** Null when the overnight account was not read: the broker balance is unaffected by it. */
   deposit: DepositPlan | null;

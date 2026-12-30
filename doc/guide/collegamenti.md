@@ -248,7 +248,7 @@
   binario `sc` li raggiunge. La route esegue con `execFile` (niente shell) TRE argv fissi —
   `broker holdings --json`, `broker overview --json` e `overnight --json` — e nessun campo
   della request tocca mai la riga di comando. Su un deploy ospitato il binario manca: la route
-  risponde 503 e il tile offre il fallback incolla-JSON, che usa gli STESSI parser puri.
+  risponde 503 e la sync si ferma lì — nessun fallback incolla-JSON.
 - **Solo lettura, per costruzione.** La whitelist è l'intera superficie eseguibile
   (`READ_COMMAND_ARGS` in `lib/server/scalableCli.ts`): aggiungere un comando di scrittura
   lì dentro è il cambio che questa guida vieta. `sc login --local-read-only` è l'unico argv
@@ -266,7 +266,7 @@
   - **Il server deve essere SEMPRE ATTIVO.** Non è una preferenza: il processo figlio deve
     sopravvivere tra l'avvio e l'approvazione, e il token deve vivere in uno store persistente.
     Su Vercel/Lambda `assertLongLivedHost` (in `scalableService.ts`) rifiuta al click — la
-    route lo risponde come 503 con «Anteprima dal testo» come rimedio — invece di half-working.
+    route lo risponde come 503 — invece di half-working.
   - **Lo stato di una sessione non è leggibile da altri**: `getLoginSession` esige il
     PROFILO, e una sessione d'altri risponde 404 come se non esistesse. Un riavvio del server
     la dimentica: la UI riavvia il flow invece di mostrare un errore.
@@ -515,7 +515,7 @@
 ## Per-page blind spots
 
 - **Collegamenti**: «Sincronizza» su un deploy ospitato risponde sempre 503 (manca `sc`) — è il
-   degrado previsto, non un bug: il fallback incolla-JSON è la strada; con più portafogli la sync
+   degrado previsto, non un bug: serve un server sempre attivo con `sc`; con più portafogli la sync
    legge il contesto attivo del PROFILO (`sc broker context select` con l'`XDG_CONFIG_HOME` del
    profilo, non dal terminale dell'utente — il login ormai avviene lì); la liquidità può risultare
   negativa se i totali non quadrano — è il residuo dei totali broker, non un calcolo dell'app.
