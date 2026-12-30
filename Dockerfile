@@ -72,7 +72,7 @@ RUN apt-get update && \
 COPY --from=node:22 /usr/local /usr/local
 
 # Install official Scalable Capital CLI (sc) for automated broker sync
-ARG SCALABLE_CLI_VERSION=v1.1.0
+ARG SCALABLE_CLI_VERSION=v1.5.1
 RUN set -eux; \
     ARCH=$(uname -m); \
     case "$ARCH" in \
